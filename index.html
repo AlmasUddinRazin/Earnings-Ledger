@@ -1,0 +1,612 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Earnings Ledger</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: one ledger page. Rate strip on top, KPI row, chart + side lists, then the full work table; edits happen in a side drawer. */
+:root{
+  --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#EAEEE9; --ink:#14201C; --muted:#5B6B64; --line:#D6DDD7;
+  --accent:#0E6B5C; --accent-ink:#FFFFFF; --accent-soft:#D5EAE4;
+  --paid:#1B7F4B; --paid-soft:#D8EFE1; --partial:#9A5B00; --partial-soft:#F7E6C6; --due:#B3382C; --due-soft:#F6DAD6;
+  --shadow:0 1px 2px rgba(20,32,28,.06),0 8px 24px rgba(20,32,28,.06);
+  --font-ui:"Manrope",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-num:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0F1714; --surface:#16211D; --surface-2:#1D2B26; --ink:#E6EEE9; --muted:#93A59C; --line:#2A3A34;
+  --accent:#4CC3AB; --accent-ink:#06241E; --accent-soft:#1B3A33;
+  --paid:#5BD08D; --paid-soft:#173626; --partial:#F0B24A; --partial-soft:#3A2E12; --due:#FF8A7C; --due-soft:#3D1F1B;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F1714; --surface:#16211D; --surface-2:#1D2B26; --ink:#E6EEE9; --muted:#93A59C; --line:#2A3A34;
+  --accent:#4CC3AB; --accent-ink:#06241E; --accent-soft:#1B3A33;
+  --paid:#5BD08D; --paid-soft:#173626; --partial:#F0B24A; --partial-soft:#3A2E12; --due:#FF8A7C; --due-soft:#3D1F1B;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.5;
+  padding-block:20px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:1.65rem;font-weight:800}
+h2{font-size:1rem}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.muted{color:var(--muted)}
+.label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.top p{margin:4px 0 0;color:var(--muted);max-width:52ch}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-weight:600;display:inline-flex;gap:8px;align-items:center}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--due)}
+.btn.small{padding:4px 10px;font-size:.8rem}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn[disabled]{opacity:.5;cursor:default}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.panel.raised{box-shadow:var(--shadow)}
+
+/* rate strip */
+.rates{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end}
+.rate-fields{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:.76rem;font-weight:600;color:var(--muted)}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0;width:100%}
+input[type=number]{font-family:var(--font-num)}
+.rate-fields .field{width:150px}
+.rate-note{grid-column:1 / -1;font-size:.8rem;color:var(--muted);margin:0}
+.stamp{font-size:.8rem;color:var(--muted)}
+.stamp.warn{color:var(--partial);font-weight:600}
+.cross{font-family:var(--font-num);font-size:.85rem;color:var(--muted);padding-bottom:9px}
+@media (max-width:720px){.rates{grid-template-columns:1fr}.rate-fields .field{width:calc(50% - 8px)}}
+
+/* segmented */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:6px 12px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+
+/* KPIs */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi{display:flex;flex-direction:column;gap:6px}
+.kpi .big{font-size:1.55rem;font-weight:500;line-height:1.15;overflow-wrap:anywhere}
+.kpi .sub{font-size:.76rem;color:var(--muted);font-family:var(--font-num);display:flex;flex-wrap:wrap;gap:2px 10px}
+.kpi.due .big{color:var(--due)}
+.kpi.paid .big{color:var(--paid)}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.kpis{grid-template-columns:1fr}}
+
+.grid2{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px}
+@media (max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+
+/* chart */
+.chart{width:100%;height:auto;display:block}
+.chart text{font-family:var(--font-num);font-size:11px;fill:var(--muted)}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .bar-billed{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1}
+.chart .bar-recv{fill:var(--accent)}
+.legend{display:flex;gap:14px;font-size:.78rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend .l1{background:var(--accent-soft);border:1px solid var(--accent)}
+.legend .l2{background:var(--accent)}
+
+/* lists */
+.rows{display:flex;flex-direction:column}
+.rows .r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
+.rows .r:first-child{border-top:0}
+.rows .r>div{min-width:0}
+.rows .t{font-weight:600;overflow-wrap:anywhere}
+.rows .s{font-size:.78rem;color:var(--muted)}
+.mix{display:flex;flex-direction:column;gap:10px}
+.mixrow{display:grid;grid-template-columns:72px 1fr 28px;gap:10px;align-items:center}
+.track{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.fill{height:100%;border-radius:4px}
+.fill.paid{background:var(--paid)}.fill.partial{background:var(--partial)}.fill.due{background:var(--due)}
+.empty{color:var(--muted);font-size:.85rem;padding:6px 0}
+
+/* pills */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700}
+.pill.paid{background:var(--paid-soft);color:var(--paid)}
+.pill.partial{background:var(--partial-soft);color:var(--partial)}
+.pill.due{background:var(--due-soft);color:var(--due)}
+.pill.late{background:var(--due);color:var(--surface)}
+
+/* toolbar + table */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
+.toolbar .field{width:150px}
+.toolbar .grow{flex:1 1 200px;min-width:160px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:4px 12px;font-weight:600;font-size:.8rem;color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .c{font-family:var(--font-num);margin-left:6px;opacity:.75}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:1120px}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);text-align:left;padding:10px 12px;background:var(--surface-2);white-space:nowrap}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}
+td .nm{font-weight:700;overflow-wrap:anywhere}
+td .sm{font-size:.76rem;color:var(--muted)}
+td.prog{min-width:200px}
+td.prog select{width:auto;padding:4px 8px;font-weight:700}
+.pbar{height:6px;background:var(--surface-2);border-radius:3px;margin:8px 0 4px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--paid)}
+.pbar.partial i{background:var(--partial)}
+.rowacts{display:flex;gap:4px;white-space:nowrap}
+tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--line)}
+.state{padding:36px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.state p{margin:0;color:var(--muted);max-width:46ch}
+
+/* drawer */
+.veil{position:fixed;inset:0;background:rgba(10,16,14,.5);z-index:50;display:flex;justify-content:flex-end}
+.drawer{background:var(--surface);width:min(460px,100%);height:100%;overflow-y:auto;border-left:1px solid var(--line);
+  padding-block:20px calc(24px + env(safe-area-inset-bottom,0px));padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+.drawer header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .full{grid-column:1 / -1}
+.preview{background:var(--surface-2);border-radius:10px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.preview div{min-width:0}.preview .num{font-size:.95rem;overflow-wrap:anywhere}
+.pays{display:flex;flex-direction:column}
+.pays .p{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.pays .p:first-child{border-top:0}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);
+  padding:10px 14px;border-radius:10px;z-index:60;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);box-shadow:var(--shadow)}
+.toast button{background:transparent;border:0;color:var(--accent);font-weight:800;padding:0}
+:root[data-theme="light"] .toast button{color:#7FE3CC}
+.banner{background:var(--partial-soft);color:var(--partial);border-radius:10px;padding:10px 14px;font-weight:600;font-size:.85rem}
+@media (prefers-reduced-motion:no-preference){.drawer{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}}
+</style>
+
+<div class="wrap" id="app">
+  <div class="top">
+    <div>
+      <h1>Earnings Ledger</h1>
+      <p>Every job you bill in rupees, what it is worth in dollars and taka, and how much of it has actually reached you.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="exportBtn" hidden>Export CSV</button>
+      <button class="btn primary" id="addBtn">+ New job</button>
+    </div>
+  </div>
+
+  <div class="banner" id="starterBanner" hidden>These are starter rates. Enter today's Binance rates below so the dollar and taka figures are real.</div>
+
+  <section class="panel" aria-label="Exchange rates">
+    <div class="rates">
+      <div class="rate-fields">
+        <div class="field"><label for="rInr">INR per 1 USD</label><input id="rInr" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div class="field"><label for="rBdt">BDT per 1 USD (Binance payout)</label><input id="rBdt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+        <div class="cross" id="cross"></div>
+        <button class="btn" id="saveRates">Save rates</button>
+      </div>
+      <div class="stamp" id="stamp"></div>
+      <p class="rate-note">This page cannot read Binance by itself, because published pages are blocked from calling other sites. Type the rate you see on Binance and every total recalculates at once. Each payment you log keeps the rate it was received at, so past income does not move when the market does.</p>
+    </div>
+  </section>
+
+  <div id="loading" class="panel state" role="status"><p>Loading your ledger…</p></div>
+
+  <div id="main" hidden>
+    <div class="head" style="margin-bottom:12px">
+      <h2>Dashboard</h2>
+      <div class="seg" role="group" aria-label="Show amounts in">
+        <button data-cur="INR" aria-pressed="false">INR</button>
+        <button data-cur="USD" aria-pressed="false">USD</button>
+        <button data-cur="BDT" aria-pressed="true">BDT</button>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+
+    <div class="grid2" style="margin-top:12px">
+      <section class="panel">
+        <div class="head"><h2>Billed and received, last 6 months</h2>
+          <div class="legend"><span><i class="l1"></i>Billed (by start date)</span><span><i class="l2"></i>Received</span></div></div>
+        <svg class="chart" id="chart" viewBox="0 0 560 250" role="img" aria-label="Monthly billed and received amounts"></svg>
+      </section>
+      <div class="stack">
+        <section class="panel"><h2 style="margin-bottom:12px">Jobs by status</h2><div class="mix" id="mix"></div></section>
+        <section class="panel"><h2 style="margin-bottom:6px">Needs attention</h2><div class="rows" id="attn"></div></section>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:12px;grid-template-columns:minmax(0,1fr)">
+      <section class="panel"><h2 style="margin-bottom:6px">By client, most still due first</h2><div class="rows" id="clients"></div></section>
+    </div>
+
+    <section class="panel" style="margin-top:12px">
+      <div class="head"><h2>All work</h2><span class="muted" id="count"></span></div>
+      <div class="toolbar">
+        <div class="field grow"><label for="q">Search work or client</label><input id="q" type="search" placeholder="e.g. logo set"></div>
+        <div class="field"><label for="from">Started from</label><input id="from" type="date"></div>
+        <div class="field"><label for="to">Started until</label><input id="to" type="date"></div>
+        <div class="field"><label for="sort">Sort by</label>
+          <select id="sort">
+            <option value="new">Newest added</option><option value="due">Most still due</option>
+            <option value="start">Start date</option><option value="end">End date</option><option value="name">Work name</option>
+          </select></div>
+      </div>
+      <div class="chips" id="chips" style="margin-bottom:12px"></div>
+      <div class="tablewrap"><table>
+        <thead><tr>
+          <th>Work</th><th class="r">Qty × Rate</th><th class="r">Total INR</th><th class="r">Total USD</th><th class="r">Total BDT</th>
+          <th>Payment</th><th>Start → End</th><th></th></tr></thead>
+        <tbody id="rows"></tbody><tfoot id="foot"></tfoot>
+      </table></div>
+    </section>
+  </div>
+</div>
+
+<div class="veil" id="veil" hidden><aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle"></aside></div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var CUR={INR:{sym:"₹",loc:"en-IN",d:2},USD:{sym:"$",loc:"en-US",d:2},BDT:{sym:"৳",loc:"en-IN",d:0}};
+var LS_KEY="earnings-ledger-v1";
+var state={jobs:[],settings:{usdInr:88,usdBdt:122,confirmed:false,ratesAt:null},cur:"BDT",filter:"all",q:"",sort:"new",from:"",to:"",ready:false,drawer:null,ratesDirty:false};
+
+function $(s){return document.querySelector(s)}
+function el(tag,props){
+  var e=document.createElement(tag);props=props||{};
+  Object.keys(props).forEach(function(k){var v=props[k];if(v==null||v===false)return;
+    if(k==="class")e.className=v;else if(k==="text")e.textContent=v;
+    else if(k.slice(0,2)==="on")e.addEventListener(k.slice(2),v);
+    else e.setAttribute(k,v===true?"":v);});
+  for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c==null||c===false)continue;
+    (Array.isArray(c)?c:[c]).forEach(function(x){if(x==null||x===false)return;e.append(x.nodeType?x:document.createTextNode(String(x)))})}
+  return e;
+}
+var SVGNS="http://www.w3.org/2000/svg";
+function sv(tag,attrs,text){var e=document.createElementNS(SVGNS,tag);Object.keys(attrs||{}).forEach(function(k){e.setAttribute(k,attrs[k])});if(text!=null)e.textContent=text;return e}
+function money(n,c){var k=CUR[c];if(!isFinite(n))return "—";var d=c==="INR"?(Math.abs(n%1)>0.004?2:0):k.d;
+  return (n<0?"-":"")+k.sym+Math.abs(n).toLocaleString(k.loc,{minimumFractionDigits:d,maximumFractionDigits:d})}
+function compact(n,c){return CUR[c].sym+Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(n)}
+function uid(p){return p+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fmtDate(s){if(!s)return "—";var p=s.split("-");if(p.length<3)return s;return new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}
+function days(a,b){if(!a||!b)return null;var x=new Date(a),y=new Date(b);var n=Math.round((y-x)/864e5)+1;return n>0?n:null}
+function monthKey(s){return s?s.slice(0,7):""}
+function toast(msg,actionLabel,fn){
+  var t=$("#toast");t.replaceChildren(el("span",{text:msg}));
+  if(actionLabel){t.append(el("button",{text:actionLabel,onclick:function(){t.hidden=true;fn&&fn()}}))}
+  t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},actionLabel?7000:3200);
+}
+
+/* ---------- calculations ---------- */
+function payUsd(p){var r=+p.rateInr||+state.settings.usdInr;return (+p.inr||0)/r}
+function payBdt(p){if(+p.bdt>0)return +p.bdt;return payUsd(p)*(+p.rateBdt||+state.settings.usdBdt)}
+function calc(j){
+  var s=state.settings,pays=j.payments||[];
+  var total=(+j.qty||0)*(+j.rate||0);
+  var paid=pays.reduce(function(a,p){return a+(+p.inr||0)},0);
+  var due=Math.max(total-paid,0);
+  var status=paid<=0?"due":(paid>=total-0.005?"paid":"partial");
+  var late=!!(j.end&&j.end<todayStr()&&status!=="paid");
+  return {total:total,usd:total/s.usdInr,bdt:total/s.usdInr*s.usdBdt,paid:paid,due:due,dueUsd:due/s.usdInr,dueBdt:due/s.usdInr*s.usdBdt,
+    pct:total>0?Math.min(paid/total,1):0,status:status,late:late,
+    recInr:paid,recUsd:pays.reduce(function(a,p){return a+payUsd(p)},0),recBdt:pays.reduce(function(a,p){return a+payBdt(p)},0)};
+}
+function inCur(o,c,kind){ // kind: total|paid|due
+  if(c==="INR")return kind==="total"?o.total:kind==="paid"?o.recInr:o.due;
+  if(c==="USD")return kind==="total"?o.usd:kind==="paid"?o.recUsd:o.dueUsd;
+  return kind==="total"?o.bdt:kind==="paid"?o.recBdt:o.dueBdt;
+}
+
+/* ---------- storage: db when signed in, else this browser ---------- */
+var store={mode:"local",col:null,queue:Promise.resolve(),
+  enqueue:function(fn){var run=this.queue.then(fn);this.queue=run.catch(function(){});return run},
+  persistLocal:function(){try{localStorage.setItem(LS_KEY,JSON.stringify({jobs:state.jobs,settings:state.settings}))}catch(e){}},
+  loadLocal:function(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var d=JSON.parse(raw);state.jobs=d.jobs||[];state.settings=Object.assign(state.settings,d.settings||{})}}catch(e){}},
+  saveJob:function(j){var self=this;
+    var i=state.jobs.findIndex(function(x){return x.id===j.id});
+    if(self.mode==="local"){if(i>=0)state.jobs[i]=j;else state.jobs.push(j);self.persistLocal();render();return Promise.resolve()}
+    var body=Object.assign({kind:"job"},j);delete body.id;
+    return self.enqueue(function(){return self.col.doc(j.id).set(body)}).catch(function(){toast("Could not save. You may have view-only access.")});
+  },
+  delJob:function(id){var self=this;
+    if(self.mode==="local"){state.jobs=state.jobs.filter(function(x){return x.id!==id});self.persistLocal();render();return Promise.resolve()}
+    return self.enqueue(function(){return self.col.doc(id).delete()}).catch(function(){toast("Could not delete.")});
+  },
+  saveSettings:function(s){var self=this;state.settings=Object.assign({},state.settings,s);
+    if(self.mode==="local"){self.persistLocal();render();return Promise.resolve()}
+    return self.enqueue(function(){return self.col.doc("settings").set(Object.assign({},state.settings))}).catch(function(){toast("Could not save rates.")});
+  }
+};
+
+function startLocal(){store.mode="local";store.loadLocal();state.ready=true;render()}
+async function boot(){
+  var claudeApi=window.claude;var db=null,user=null,id=null;
+  try{ if(claudeApi&&claudeApi.use){user=await claudeApi.use("user");db=await claudeApi.use("db");id=user?await user.id():null} }catch(e){}
+  if(!(db&&id)){startLocal();return}
+  store.mode="db";store.col=db.collection("data/users/"+id);
+  var slow=setTimeout(function(){if(!state.ready){$("#loading").querySelector("p").textContent="Still trying to reach your saved data…"}},10000);
+  try{
+    store.col.onSnapshot(function(snap){
+      var jobs=[],st=null;
+      snap.docs.forEach(function(d){var x=d.data();if(!x)return;if(d.id==="settings")st=x;else if(x.kind==="job")jobs.push(Object.assign({},x,{id:d.id}))});
+      state.jobs=jobs;if(st)state.settings=Object.assign({},state.settings,st);
+      state.ready=true;clearTimeout(slow);render();
+    },function(){clearTimeout(slow);if(!state.ready)startLocal()});
+  }catch(e){clearTimeout(slow);startLocal()}
+}
+
+/* ---------- render ---------- */
+function visibleJobs(){
+  var q=state.q.trim().toLowerCase();
+  var list=state.jobs.map(function(j){return {j:j,c:calc(j)}}).filter(function(x){
+    if(state.filter==="overdue"){if(!x.c.late)return false}else if(state.filter!=="all"&&x.c.status!==state.filter)return false;
+    if(q&&((x.j.name||"")+" "+(x.j.client||"")).toLowerCase().indexOf(q)<0)return false;
+    if(state.from&&(x.j.start||"")<state.from)return false;
+    if(state.to&&(x.j.start||"9999")>state.to)return false;
+    return true;
+  });
+  var s=state.sort;
+  list.sort(function(a,b){
+    if(s==="due")return b.c.due-a.c.due;
+    if(s==="start")return (b.j.start||"").localeCompare(a.j.start||"");
+    if(s==="end")return (a.j.end||"9999").localeCompare(b.j.end||"9999");
+    if(s==="name")return (a.j.name||"").localeCompare(b.j.name||"");
+    return (b.j.createdAt||"").localeCompare(a.j.createdAt||"");
+  });
+  return list;
+}
+function render(){
+  $("#loading").hidden=state.ready;$("#main").hidden=!state.ready;
+  var s=state.settings;
+  if(!state.ratesDirty){$("#rInr").value=s.usdInr;$("#rBdt").value=s.usdBdt}
+  $("#cross").textContent="1 INR ≈ "+(s.usdBdt/s.usdInr).toFixed(3)+" BDT";
+  $("#starterBanner").hidden=!!s.confirmed;
+  var st=$("#stamp");st.className="stamp";
+  if(s.ratesAt){var age=(Date.now()-new Date(s.ratesAt).getTime())/36e5;
+    st.textContent="Rates saved "+new Date(s.ratesAt).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+(age>24?" · over a day old, check Binance":"");
+    if(age>24)st.classList.add("warn")}else st.textContent="Rates not saved yet";
+  $("#exportBtn").hidden=!state.jobs.length;
+  document.querySelectorAll(".seg button").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.cur===state.cur))});
+  if(!state.ready)return;
+  renderKpis();renderChart();renderMix();renderAttn();renderClients();renderTable();
+  if(state.drawer)refreshDrawer();
+}
+function renderKpis(){
+  var all=state.jobs.map(calc),c=state.cur;
+  var sum=function(f){return all.reduce(function(a,o){return a+f(o)},0)};
+  var tot={total:sum(function(o){return o.total}),usd:sum(function(o){return o.usd}),bdt:sum(function(o){return o.bdt}),
+    due:sum(function(o){return o.due}),dueUsd:sum(function(o){return o.dueUsd}),dueBdt:sum(function(o){return o.dueBdt}),
+    recInr:sum(function(o){return o.recInr}),recUsd:sum(function(o){return o.recUsd}),recBdt:sum(function(o){return o.recBdt})};
+  var others=function(kind){return ["INR","USD","BDT"].filter(function(x){return x!==c}).map(function(x){return el("span",{text:money(inCur(tot,x,kind),x)})})};
+  var lateJobs=all.filter(function(o){return o.late});
+  var pct=tot.total>0?Math.round(tot.recInr/tot.total*100):0;
+  var card=function(cls,label,big,sub){return el("div",{class:"panel kpi "+cls},el("span",{class:"label",text:label}),el("span",{class:"big num",text:big}),el("div",{class:"sub"},sub))};
+  $("#kpis").replaceChildren(
+    card("","Billed",money(inCur(tot,c,"total"),c),others("total")),
+    card("paid","Received",money(inCur(tot,c,"paid"),c),[el("span",{text:"at the rate of each payment"})].concat(others("paid"))),
+    card("due","Still due",money(inCur(tot,c,"due"),c),[el("span",{text:"at today's rate"})].concat(others("due"))),
+    card("","Collected",pct+"%",[el("span",{text:lateJobs.length+(lateJobs.length===1?" job":" jobs")+" past end date, unpaid"})])
+  );
+}
+function lastMonths(n){var out=[],d=new Date();d.setDate(1);for(var i=n-1;i>=0;i--){var x=new Date(d.getFullYear(),d.getMonth()-i,1);
+  out.push({key:x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"),label:x.toLocaleDateString("en-GB",{month:"short"})})}return out}
+function renderChart(){
+  var c=state.cur,months=lastMonths(6),billed={},recv={};
+  months.forEach(function(m){billed[m.key]=0;recv[m.key]=0});
+  state.jobs.forEach(function(j){var o=calc(j);var k=monthKey(j.start||(j.createdAt||"").slice(0,10));if(k in billed)billed[k]+=inCur(o,c,"total");
+    (j.payments||[]).forEach(function(p){var pk=monthKey(p.date);if(pk in recv){recv[pk]+=c==="INR"?(+p.inr||0):c==="USD"?payUsd(p):payBdt(p)}})});
+  var max=Math.max.apply(null,months.map(function(m){return Math.max(billed[m.key],recv[m.key])}).concat([0]));
+  var step=niceStep(max/4||1),top=step*4;if(max>top)top=step*Math.ceil(max/step);
+  var W=560,H=250,L=58,R=8,T=12,B=28,pw=W-L-R,ph=H-T-B,svg=$("#chart");svg.replaceChildren();
+  for(var v=0;v<=top+1e-9;v+=step){var y=T+ph-(v/top)*ph;
+    svg.append(sv("line",{x1:L,x2:W-R,y1:y,y2:y,"class":"grid"}));
+    svg.append(sv("text",{x:L-8,y:y+4,"text-anchor":"end"},v===0?"0":compact(v,c)))}
+  var gw=pw/months.length,bw=Math.min(22,gw/3);
+  months.forEach(function(m,i){var cx=L+gw*i+gw/2;
+    [["bar-billed",billed[m.key],-bw-1],["bar-recv",recv[m.key],1]].forEach(function(b){
+      var h=top>0?b[1]/top*ph:0;
+      if(h>0)svg.append(sv("rect",{x:cx+b[2],y:T+ph-h,width:bw,height:h,rx:2,"class":b[0]}))});
+    svg.append(sv("text",{x:cx,y:H-8,"text-anchor":"middle"},m.label))});
+}
+function niceStep(raw){var p=Math.pow(10,Math.floor(Math.log10(raw)));var f=raw/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function renderMix(){
+  var counts={paid:0,partial:0,due:0};state.jobs.forEach(function(j){counts[calc(j).status]++});
+  var n=state.jobs.length||1;
+  $("#mix").replaceChildren.apply($("#mix"),["paid","partial","due"].map(function(k){
+    return el("div",{class:"mixrow"},el("span",{class:"pill "+k,text:k==="paid"?"Paid":k==="partial"?"Partial":"Due"}),
+      el("div",{class:"track"},el("div",{class:"fill "+k,style:"width:"+(counts[k]/n*100)+"%"})),el("span",{class:"num",text:String(counts[k])}))}));
+}
+function renderAttn(){
+  var c=state.cur,soon=new Date();soon.setDate(soon.getDate()+7);var soonS=soon.getFullYear()+"-"+String(soon.getMonth()+1).padStart(2,"0")+"-"+String(soon.getDate()).padStart(2,"0");
+  var list=state.jobs.map(function(j){return {j:j,o:calc(j)}}).filter(function(x){return x.o.status!=="paid"&&x.j.end&&x.j.end<=soonS})
+    .sort(function(a,b){return a.j.end.localeCompare(b.j.end)}).slice(0,5);
+  var box=$("#attn");
+  if(!list.length){box.replaceChildren(el("div",{class:"empty",text:"Nothing overdue and nothing ending within 7 days with money outstanding."}));return}
+  box.replaceChildren.apply(box,list.map(function(x){return el("div",{class:"r"},
+    el("div",{},el("div",{class:"t",text:x.j.name||"Untitled"}),el("div",{class:"s",text:(x.o.late?"Ended ":"Ends ")+fmtDate(x.j.end)})),
+    el("div",{class:"num",text:money(inCur(x.o,c,"due"),c)}))}));
+}
+function renderClients(){
+  var c=state.cur,map={};
+  state.jobs.forEach(function(j){var k=(j.client||"").trim()||"No client name";var o=calc(j);var m=map[k]||(map[k]={name:k,n:0,t:0,p:0,d:0});
+    m.n++;m.t+=inCur(o,c,"total");m.p+=inCur(o,c,"paid");m.d+=inCur(o,c,"due")});
+  var arr=Object.keys(map).map(function(k){return map[k]}).sort(function(a,b){return b.d-a.d});
+  var box=$("#clients");
+  if(!arr.length){box.replaceChildren(el("div",{class:"empty",text:"Clients appear here once you add jobs."}));return}
+  box.replaceChildren.apply(box,arr.slice(0,8).map(function(m){return el("div",{class:"r"},
+    el("div",{},el("div",{class:"t",text:m.name}),el("div",{class:"s",text:m.n+(m.n===1?" job":" jobs")+" · billed "+money(m.t,c)+" · received "+money(m.p,c)})),
+    el("div",{class:"num",text:money(m.d,c)+" due"}))}));
+}
+function renderTable(){
+  var counts={all:state.jobs.length,due:0,partial:0,paid:0,overdue:0};
+  state.jobs.forEach(function(j){var o=calc(j);counts[o.status]++;if(o.late)counts.overdue++});
+  $("#chips").replaceChildren.apply($("#chips"),[["all","All"],["due","Due"],["partial","Partial"],["paid","Paid"],["overdue","Past end date"]].map(function(f){
+    return el("button",{class:"chip","aria-pressed":String(state.filter===f[0]),onclick:function(){state.filter=f[0];render()}},f[1],el("span",{class:"c",text:String(counts[f[0]])}))}));
+  var list=visibleJobs(),body=$("#rows"),foot=$("#foot");
+  $("#count").textContent=list.length+" of "+state.jobs.length+" shown";
+  if(!state.jobs.length){
+    body.replaceChildren(el("tr",{},el("td",{colspan:"8"},el("div",{class:"state"},
+      el("h3",{text:"No work logged yet"}),
+      el("p",{text:"Add your first job with its quantity and per-unit rate in rupees. Totals in dollars and taka fill in from your Binance rates."}),
+      el("div",{class:"actions"},el("button",{class:"btn primary",onclick:function(){openDrawer(null)},text:"+ New job"}),
+        el("button",{class:"btn",onclick:addExamples,text:"Load 3 example jobs"}))))));
+    foot.replaceChildren();return;
+  }
+  if(!list.length){body.replaceChildren(el("tr",{},el("td",{colspan:"8"},el("div",{class:"state"},el("p",{text:"No jobs match these filters."}))))); foot.replaceChildren();return}
+  var tot={total:0,usd:0,bdt:0,paid:0,due:0};
+  body.replaceChildren.apply(body,list.map(function(x){var j=x.j,o=x.c;tot.total+=o.total;tot.usd+=o.usd;tot.bdt+=o.bdt;tot.paid+=o.paid;tot.due+=o.due;
+    var sel=el("select",{"aria-label":"Payment status for "+(j.name||"job"),onchange:function(e){setStatus(j,e.target.value)}},
+      el("option",{value:"due",selected:o.status==="due",text:"Due"}),el("option",{value:"partial",selected:o.status==="partial",text:"Partial"}),el("option",{value:"paid",selected:o.status==="paid",text:"Paid"}));
+    var n=days(j.start,j.end);
+    return el("tr",{},
+      el("td",{},el("div",{class:"nm",text:j.name||"Untitled"}),el("div",{class:"sm",text:j.client||"No client name"}),j.notes?el("div",{class:"sm",text:j.notes}):null),
+      el("td",{class:"r num",text:(+j.qty||0)+" × "+money(+j.rate||0,"INR")}),
+      el("td",{class:"r num",text:money(o.total,"INR")}),el("td",{class:"r num",text:money(o.usd,"USD")}),el("td",{class:"r num",text:money(o.bdt,"BDT")}),
+      el("td",{class:"prog"},el("div",{class:"actions",style:"flex-wrap:nowrap;align-items:center"},sel,o.late?el("span",{class:"pill late",text:"Late"}):null),
+        el("div",{class:"pbar "+o.status},el("i",{style:"width:"+(o.pct*100)+"%"})),
+        el("div",{class:"sm num",text:Math.round(o.pct*100)+"% paid · "+money(o.recBdt,"BDT")+" received · "+money(o.dueBdt,"BDT")+" due"})),
+      el("td",{},el("div",{class:"num",text:fmtDate(j.start)+" → "+fmtDate(j.end)}),n?el("div",{class:"sm",text:n+(n===1?" day":" days")}):null),
+      el("td",{},el("div",{class:"rowacts"},el("button",{class:"btn small",onclick:function(){openDrawer(j.id)},text:"Open"}))));
+  }));
+  foot.replaceChildren(el("tr",{},el("td",{text:"Totals, shown rows"}),el("td",{}),el("td",{class:"r num",text:money(tot.total,"INR")}),el("td",{class:"r num",text:money(tot.usd,"USD")}),
+    el("td",{class:"r num",text:money(tot.bdt,"BDT")}),el("td",{class:"num",text:money(tot.paid,"INR")+" paid · "+money(tot.due,"INR")+" due"}),el("td",{}),el("td",{})));
+}
+
+/* ---------- status shortcuts ---------- */
+function newPayment(inr,date){var s=state.settings;return {id:uid("pay"),date:date||todayStr(),inr:Math.round(inr*100)/100,bdt:0,rateInr:+s.usdInr,rateBdt:+s.usdBdt}}
+function setStatus(j,val){
+  var o=calc(j),before=JSON.parse(JSON.stringify(j.payments||[]));
+  if(val==="partial"){openDrawer(j.id,true);render();return}
+  var next=Object.assign({},j);
+  if(val==="paid"){if(o.due<=0)return;next.payments=before.concat([newPayment(o.due)]);toast("Marked paid. Added the remaining "+money(o.due,"INR")+" as a payment today.","Undo",function(){store.saveJob(Object.assign({},j,{payments:before}))})}
+  if(val==="due"){if(!before.length)return;next.payments=[];toast("Cleared "+before.length+(before.length===1?" payment":" payments")+".","Undo",function(){store.saveJob(Object.assign({},j,{payments:before}))})}
+  store.saveJob(next);
+}
+function addExamples(){
+  var t=new Date();function off(d){var x=new Date(t);x.setDate(x.getDate()+d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")}
+  var ex=[
+    {name:"Example: product photo edits",client:"Example client A",qty:120,rate:45,start:off(-40),end:off(-25),notes:"Example row, delete anytime"},
+    {name:"Example: landing page copy",client:"Example client B",qty:8,rate:900,start:off(-20),end:off(3),notes:"Example row, delete anytime"},
+    {name:"Example: short video cuts",client:"Example client A",qty:15,rate:600,start:off(-6),end:off(10),notes:"Example row, delete anytime"}];
+  ex.forEach(function(e,i){var j=Object.assign({id:uid("job"),createdAt:new Date(Date.now()+i).toISOString(),payments:[]},e);
+    if(i===0)j.payments=[newPayment(j.qty*j.rate,off(-24))];
+    if(i===1)j.payments=[newPayment(3000,off(-10))];
+    store.saveJob(j)});
+}
+
+/* ---------- drawer ---------- */
+function openDrawer(id,focusPay){state.drawer={id:id,focusPay:!!focusPay};$("#veil").hidden=false;buildDrawer();
+  var f=document.querySelector(focusPay?"#payInr":"#fName");if(f)f.focus()}
+function closeDrawer(){state.drawer=null;$("#veil").hidden=true}
+function refreshDrawer(){
+  // keep typed values; only the live preview and payments list change on data updates
+  var j=currentJob();if(state.drawer.id&&!j){closeDrawer();return}
+  updatePreview();if(state.drawer.id)buildPays();
+}
+function currentJob(){return state.drawer&&state.drawer.id?state.jobs.find(function(x){return x.id===state.drawer.id}):null}
+function field(id,label,attrs,full){return el("div",{class:"field"+(full?" full":"")},el("label",{for:id,text:label}),attrs.tag==="textarea"?el("textarea",Object.assign({id:id,rows:"2"},attrs.p||{})):el("input",Object.assign({id:id},attrs.p||{})))}
+function buildDrawer(){
+  var j=currentJob()||{qty:1,rate:"",start:todayStr(),end:"",name:"",client:"",notes:""};var isNew=!currentJob();
+  var d=$("#drawer");
+  var form=el("div",{class:"form"},
+    field("fName","Work name",{p:{type:"text",value:j.name,placeholder:"e.g. Logo set"}},true),
+    field("fClient","Client or payer",{p:{type:"text",value:j.client,placeholder:"Who pays you"}},true),
+    field("fQty","Quantity",{p:{type:"number",min:"0",step:"any",inputmode:"decimal",value:j.qty}}),
+    field("fRate","Rate per unit (INR)",{p:{type:"number",min:"0",step:"any",inputmode:"decimal",value:j.rate}}),
+    field("fStart","Start date",{p:{type:"date",value:j.start||""}}),
+    field("fEnd","End date",{p:{type:"date",value:j.end||""}}),
+    field("fNotes","Notes",{tag:"textarea",p:{}},true));
+  form.querySelector("#fNotes").value=j.notes||"";
+  ["fQty","fRate"].forEach(function(i){form.querySelector("#"+i).addEventListener("input",updatePreview)});
+  var del=el("button",{class:"btn danger",id:"delBtn",text:"Delete job",onclick:function(e){
+    var b=e.currentTarget;if(b.dataset.armed!=="1"){b.dataset.armed="1";b.textContent="Click again to delete";return}
+    var id=state.drawer.id;closeDrawer();store.delJob(id);toast("Job deleted.")}});
+  d.replaceChildren(
+    el("header",{},el("h2",{id:"dTitle",text:isNew?"New job":"Job details"}),el("button",{class:"btn ghost",onclick:closeDrawer,"aria-label":"Close",text:"Close"})),
+    form,el("div",{class:"preview",id:"preview"}),
+    el("div",{class:"row-btns"},el("button",{class:"btn primary",onclick:saveJobForm,text:isNew?"Add job":"Save changes"}),isNew?null:del),
+    isNew?null:el("section",{id:"paySec",style:"display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:16px"}));
+  updatePreview();if(!isNew)buildPays();
+}
+function formVals(){var g=function(i){return document.getElementById(i)};
+  return {name:g("fName").value.trim(),client:g("fClient").value.trim(),qty:parseFloat(g("fQty").value)||0,rate:parseFloat(g("fRate").value)||0,start:g("fStart").value,end:g("fEnd").value,notes:g("fNotes").value.trim()}}
+function updatePreview(){
+  var p=$("#preview");if(!p||!document.getElementById("fQty"))return;var v=formVals(),s=state.settings;var tot=v.qty*v.rate;
+  var cell=function(l,t){return el("div",{},el("div",{class:"label",text:l}),el("div",{class:"num",text:t}))};
+  p.replaceChildren(cell("Total INR",money(tot,"INR")),cell("Total USD",money(tot/s.usdInr,"USD")),cell("Total BDT",money(tot/s.usdInr*s.usdBdt,"BDT")));
+}
+function saveJobForm(){
+  var v=formVals();
+  if(!v.name){toast("Give the work a name first.");$("#fName").focus();return}
+  if(v.start&&v.end&&v.end<v.start){toast("End date is before the start date.");return}
+  var cur=currentJob();
+  var j=cur?Object.assign({},cur,v):Object.assign({id:uid("job"),createdAt:new Date().toISOString(),payments:[]},v);
+  store.saveJob(j);
+  if(cur){toast("Saved.")}else{state.drawer={id:j.id,focusPay:false};toast("Job added. Log payments below as they arrive.");setTimeout(function(){if(state.drawer&&state.drawer.id===j.id)buildDrawer()},60)}
+}
+function buildPays(){
+  var sec=$("#paySec"),j=currentJob();if(!sec||!j)return;var o=calc(j),s=state.settings;
+  var keepInr=document.getElementById("payInr"),keepBdt=document.getElementById("payBdt"),keepDate=document.getElementById("payDate");
+  var vals={inr:keepInr?keepInr.value:"",bdt:keepBdt?keepBdt.value:"",date:keepDate?keepDate.value:todayStr()};
+  var list=(j.payments||[]).slice().sort(function(a,b){return (b.date||"").localeCompare(a.date||"")});
+  var add=function(){
+    var inr=parseFloat(document.getElementById("payInr").value),bdt=parseFloat(document.getElementById("payBdt").value)||0,date=document.getElementById("payDate").value||todayStr();
+    if(!(inr>0)){toast("Enter the amount received in INR.");return}
+    var p=newPayment(inr,date);p.bdt=bdt;
+    store.saveJob(Object.assign({},j,{payments:(j.payments||[]).concat([p])}));
+    vals={inr:"",bdt:"",date:todayStr()};
+  };
+  sec.replaceChildren(
+    el("div",{class:"head",style:"margin:0"},el("h2",{text:"Payments"}),el("span",{class:"pill "+o.status,text:o.status==="paid"?"Paid":o.status==="partial"?"Partial":"Due"})),
+    el("div",{class:"num muted",text:money(o.paid,"INR")+" of "+money(o.total,"INR")+" received ("+Math.round(o.pct*100)+"%). Still due "+money(o.due,"INR")+", about "+money(o.dueBdt,"BDT")+" at today's rate."}),
+    el("div",{class:"pays"},list.length?list.map(function(p){return el("div",{class:"p"},
+      el("div",{},el("div",{class:"num",text:money(p.inr,"INR")+" → "+money(payBdt(p),"BDT")}),
+        el("div",{class:"sm muted",text:fmtDate(p.date)+" · at "+(+p.rateInr||s.usdInr)+" INR and "+(+p.rateBdt||s.usdBdt)+" BDT per USD"+(+p.bdt>0?" (BDT entered by you)":"")})),
+      el("button",{class:"btn small danger",text:"Remove",onclick:function(){
+        var prev=j.payments;store.saveJob(Object.assign({},j,{payments:prev.filter(function(x){return x.id!==p.id})}));toast("Payment removed.","Undo",function(){store.saveJob(Object.assign({},j,{payments:prev}))})}}))
+    }):el("div",{class:"empty",text:"No payments yet."})),
+    el("div",{class:"form"},
+      field("payDate","Date received",{p:{type:"date",value:vals.date||todayStr()}}),
+      field("payInr","Amount (INR)",{p:{type:"number",min:"0",step:"any",inputmode:"decimal",value:vals.inr,placeholder:o.due>0?String(Math.round(o.due*100)/100):"0"}}),
+      field("payBdt","BDT you actually got (optional)",{p:{type:"number",min:"0",step:"any",inputmode:"decimal",value:vals.bdt,placeholder:"Leave empty to use rates"}},true),
+      el("div",{class:"full"},el("button",{class:"btn primary",text:"Log payment",onclick:add}))));
+}
+
+/* ---------- export ---------- */
+function csvCell(v){var t=String(v==null?"":v);if(/^[=+\-@]/.test(t))t="'"+t;return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+async function exportCsv(){
+  var rows=[["Work","Client","Quantity","Rate INR","Total INR","Total USD","Total BDT","Status","Percent paid","Received INR","Received BDT","Due INR","Due BDT (today)","Start","End","Payments"]];
+  state.jobs.forEach(function(j){var o=calc(j);rows.push([j.name,j.client,j.qty,j.rate,o.total.toFixed(2),o.usd.toFixed(2),o.bdt.toFixed(0),o.status,Math.round(o.pct*100),o.recInr.toFixed(2),o.recBdt.toFixed(0),o.due.toFixed(2),o.dueBdt.toFixed(0),j.start,j.end,(j.payments||[]).map(function(p){return p.date+": "+p.inr+" INR"}).join(" | ")])});
+  var text=rows.map(function(r){return r.map(csvCell).join(",")}).join("\n");
+  try{var dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
+    if(!dl){toast("Saving files is not available in this view.");return}
+    await dl.save({filename:"earnings-ledger-"+todayStr()+".csv",data:text});toast("CSV saved.")}
+  catch(e){if(e&&e.code==="declined")return;toast("Could not save the file here.")}
+}
+
+/* ---------- wiring ---------- */
+$("#addBtn").addEventListener("click",function(){openDrawer(null)});
+$("#exportBtn").addEventListener("click",exportCsv);
+$("#veil").addEventListener("click",function(e){if(e.target.id==="veil")closeDrawer()});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&state.drawer)closeDrawer()});
+document.querySelectorAll(".seg button").forEach(function(b){b.addEventListener("click",function(){state.cur=b.dataset.cur;render()})});
+["rInr","rBdt"].forEach(function(i){$("#"+i).addEventListener("input",function(){state.ratesDirty=true})});
+$("#saveRates").addEventListener("click",function(){
+  var a=parseFloat($("#rInr").value),b=parseFloat($("#rBdt").value);
+  if(!(a>0)||!(b>0)){toast("Enter both rates as numbers above zero.");return}
+  state.ratesDirty=false;store.saveSettings({usdInr:a,usdBdt:b,confirmed:true,ratesAt:new Date().toISOString()});toast("Rates saved. All totals updated.");
+});
+$("#q").addEventListener("input",function(e){state.q=e.target.value;renderTable()});
+$("#sort").addEventListener("change",function(e){state.sort=e.target.value;renderTable()});
+$("#from").addEventListener("change",function(e){state.from=e.target.value;renderTable()});
+$("#to").addEventListener("change",function(e){state.to=e.target.value;renderTable()});
+render();boot();
+})();
+</script>
+
+</body></html>
