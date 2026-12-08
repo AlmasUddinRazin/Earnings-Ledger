@@ -1,11 +1,14 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Earnings Ledger</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap">
 <style>
-/* Layout: one ledger page. Rate strip on top, KPI row, chart + side lists, then the full work table; edits happen in a side drawer. */
 :root{
   --bg:#F3F5F2; --surface:#FFFFFF; --surface-2:#EAEEE9; --ink:#14201C; --muted:#5B6B64; --line:#D6DDD7;
   --accent:#0E6B5C; --accent-ink:#FFFFFF; --accent-soft:#D5EAE4;
@@ -26,8 +29,10 @@
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35); color-scheme:dark}
 
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.5;
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-ui);font-size:14px;line-height:1.5;
   padding-block:20px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+[hidden]:not([hidden=until-found i]){display:none!important}
 .wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
 h1{font-size:1.65rem;font-weight:800}
@@ -49,12 +54,11 @@ button{cursor:pointer}
 .btn.small{padding:4px 10px;font-size:.8rem}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn[disabled]{opacity:.5;cursor:default}
-.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
 .panel.raised{box-shadow:var(--shadow)}
 
-/* rate strip */
 .rates{display:grid;grid-template-columns:1fr auto;gap:16px;align-items:end}
 .rate-fields{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -66,14 +70,14 @@ input[type=number]{font-family:var(--font-num)}
 .stamp{font-size:.8rem;color:var(--muted)}
 .stamp.warn{color:var(--partial);font-weight:600}
 .cross{font-family:var(--font-num);font-size:.85rem;color:var(--muted);padding-bottom:9px}
+#syncStat.ok{color:var(--paid);font-weight:600}
+#syncStat.bad{color:var(--due);font-weight:600}
 @media (max-width:720px){.rates{grid-template-columns:1fr}.rate-fields .field{width:calc(50% - 8px)}}
 
-/* segmented */
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:transparent;padding:6px 12px;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
 
-/* KPIs */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .kpi{display:flex;flex-direction:column;gap:6px}
 .kpi .big{font-size:1.55rem;font-weight:500;line-height:1.15;overflow-wrap:anywhere}
@@ -88,7 +92,6 @@ input[type=number]{font-family:var(--font-num)}
 .stack{display:flex;flex-direction:column;gap:12px;min-width:0}
 .head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
 
-/* chart */
 .chart{width:100%;height:auto;display:block}
 .chart text{font-family:var(--font-num);font-size:11px;fill:var(--muted)}
 .chart .grid{stroke:var(--line);stroke-width:1}
@@ -99,7 +102,6 @@ input[type=number]{font-family:var(--font-num)}
 .legend .l1{background:var(--accent-soft);border:1px solid var(--accent)}
 .legend .l2{background:var(--accent)}
 
-/* lists */
 .rows{display:flex;flex-direction:column}
 .rows .r{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:center}
 .rows .r:first-child{border-top:0}
@@ -113,14 +115,12 @@ input[type=number]{font-family:var(--font-num)}
 .fill.paid{background:var(--paid)}.fill.partial{background:var(--partial)}.fill.due{background:var(--due)}
 .empty{color:var(--muted);font-size:.85rem;padding:6px 0}
 
-/* pills */
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 10px;font-size:.75rem;font-weight:700}
 .pill.paid{background:var(--paid-soft);color:var(--paid)}
 .pill.partial{background:var(--partial-soft);color:var(--partial)}
 .pill.due{background:var(--due-soft);color:var(--due)}
 .pill.late{background:var(--due);color:var(--surface)}
 
-/* toolbar + table */
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}
 .toolbar .field{width:150px}
 .toolbar .grow{flex:1 1 200px;min-width:160px}
@@ -145,7 +145,6 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
 .state{padding:36px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
 .state p{margin:0;color:var(--muted);max-width:46ch}
 
-/* drawer */
 .veil{position:fixed;inset:0;background:rgba(10,16,14,.5);z-index:50;display:flex;justify-content:flex-end}
 .drawer{background:var(--surface);width:min(460px,100%);height:100%;overflow-y:auto;border-left:1px solid var(--line);
   padding-block:20px calc(24px + env(safe-area-inset-bottom,0px));padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
@@ -165,6 +164,8 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
 .banner{background:var(--partial-soft);color:var(--partial);border-radius:10px;padding:10px 14px;font-weight:600;font-size:.85rem}
 @media (prefers-reduced-motion:no-preference){.drawer{animation:slide .18s ease-out}@keyframes slide{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}}
 </style>
+</head>
+<body>
 
 <div class="wrap" id="app">
   <div class="top">
@@ -173,6 +174,8 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
       <p>Every job you bill in rupees, what it is worth in dollars and taka, and how much of it has actually reached you.</p>
     </div>
     <div class="actions">
+      <span class="stamp" id="syncStat"></span>
+      <button class="btn" id="syncBtn">Cloud sync</button>
       <button class="btn" id="exportBtn" hidden>Export CSV</button>
       <button class="btn primary" id="addBtn">+ New job</button>
     </div>
@@ -189,7 +192,7 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
         <button class="btn" id="saveRates">Save rates</button>
       </div>
       <div class="stamp" id="stamp"></div>
-      <p class="rate-note">This page cannot read Binance by itself, because published pages are blocked from calling other sites. Type the rate you see on Binance and every total recalculates at once. Each payment you log keeps the rate it was received at, so past income does not move when the market does.</p>
+      <p class="rate-note">This page cannot read Binance by itself. Type the rate you see on Binance and every total recalculates at once. Each payment you log keeps the rate it was received at, so past income does not move when the market does.</p>
     </div>
   </section>
 
@@ -251,8 +254,10 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
 <script>
 (function(){
 "use strict";
+var BIN_ID="6b185a4a75de94618d4c8a7c";
 var CUR={INR:{sym:"₹",loc:"en-IN",d:2},USD:{sym:"$",loc:"en-US",d:2},BDT:{sym:"৳",loc:"en-IN",d:0}};
 var LS_KEY="earnings-ledger-v1";
+var LS_CFG="earnings-ledger-sync";
 var state={jobs:[],settings:{usdInr:88,usdBdt:122,confirmed:false,ratesAt:null},cur:"BDT",filter:"all",q:"",sort:"new",from:"",to:"",ready:false,drawer:null,ratesDirty:false};
 
 function $(s){return document.querySelector(s)}
@@ -296,16 +301,33 @@ function calc(j){
     pct:total>0?Math.min(paid/total,1):0,status:status,late:late,
     recInr:paid,recUsd:pays.reduce(function(a,p){return a+payUsd(p)},0),recBdt:pays.reduce(function(a,p){return a+payBdt(p)},0)};
 }
-function inCur(o,c,kind){ // kind: total|paid|due
+function inCur(o,c,kind){
   if(c==="INR")return kind==="total"?o.total:kind==="paid"?o.recInr:o.due;
   if(c==="USD")return kind==="total"?o.usd:kind==="paid"?o.recUsd:o.dueUsd;
   return kind==="total"?o.bdt:kind==="paid"?o.recBdt:o.dueBdt;
 }
 
-/* ---------- storage: db when signed in, else this browser ---------- */
+/* ---------- cloud sync (JSONBin) ---------- */
+function getCfg(){try{return JSON.parse(localStorage.getItem(LS_CFG)||"null")}catch(e){return null}}
+function setStat(t,cls){var s=document.getElementById("syncStat");if(!s)return;s.textContent=t;s.className="stamp"+(cls?" "+cls:"")}
+var sync={cfg:null,ok:false,timer:null,
+  url:function(p){return "https://api.jsonbin.io/v3/b/"+BIN_ID+p},
+  pull:function(){return fetch(this.url("/latest"),{headers:{"X-Access-Key":this.cfg.key,"X-Bin-Meta":"false"}})
+    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})},
+  push:function(keep){if(!this.cfg||!this.ok)return Promise.resolve();setStat("Saving…");
+    return fetch(this.url(""),{method:"PUT",keepalive:!!keep,
+      headers:{"Content-Type":"application/json","X-Access-Key":this.cfg.key},
+      body:JSON.stringify({jobs:state.jobs,settings:state.settings})})
+      .then(function(r){if(!r.ok)throw new Error(r.status);setStat("Saved to cloud","ok")})
+      .catch(function(){setStat("Not saved. Check connection","bad")})},
+  schedule:function(){if(!this.cfg||!this.ok)return;var s=this;clearTimeout(s.timer);setStat("Saving…");s.timer=setTimeout(function(){s.timer=null;s.push()},700)}
+};
+document.addEventListener("visibilitychange",function(){if(document.hidden&&sync.timer){clearTimeout(sync.timer);sync.timer=null;sync.push(true)}});
+
+/* ---------- storage: cloud/local cache, or db when inside Claude ---------- */
 var store={mode:"local",col:null,queue:Promise.resolve(),
   enqueue:function(fn){var run=this.queue.then(fn);this.queue=run.catch(function(){});return run},
-  persistLocal:function(){try{localStorage.setItem(LS_KEY,JSON.stringify({jobs:state.jobs,settings:state.settings}))}catch(e){}},
+  persistLocal:function(noPush){try{localStorage.setItem(LS_KEY,JSON.stringify({jobs:state.jobs,settings:state.settings}))}catch(e){} if(!noPush)sync.schedule()},
   loadLocal:function(){try{var raw=localStorage.getItem(LS_KEY);if(raw){var d=JSON.parse(raw);state.jobs=d.jobs||[];state.settings=Object.assign(state.settings,d.settings||{})}}catch(e){}},
   saveJob:function(j){var self=this;
     var i=state.jobs.findIndex(function(x){return x.id===j.id});
@@ -324,10 +346,25 @@ var store={mode:"local",col:null,queue:Promise.resolve(),
 };
 
 function startLocal(){store.mode="local";store.loadLocal();state.ready=true;render()}
+async function startCloud(cfg){
+  store.mode="local";store.loadLocal();sync.cfg=cfg;sync.ok=false;state.ready=true;render();setStat("Syncing…");
+  try{
+    var d=await sync.pull();d=d||{};
+    var remote=Array.isArray(d.jobs)?d.jobs:[];
+    if(!remote.length&&state.jobs.length){sync.ok=true;await sync.push()}
+    else{
+      state.jobs=remote;
+      if(d.settings&&Object.keys(d.settings).length)state.settings=Object.assign(state.settings,d.settings);
+      sync.ok=true;store.persistLocal(true);render();setStat("Synced","ok");
+    }
+  }catch(e){sync.ok=false;setStat("Offline: showing last saved copy, not syncing","bad")}
+}
 async function boot(){
+  var cfg=getCfg();
+  if(cfg&&cfg.key){startCloud(cfg);return}
   var claudeApi=window.claude;var db=null,user=null,id=null;
   try{ if(claudeApi&&claudeApi.use){user=await claudeApi.use("user");db=await claudeApi.use("db");id=user?await user.id():null} }catch(e){}
-  if(!(db&&id)){startLocal();return}
+  if(!(db&&id)){startLocal();setStat("Local only. Click Cloud sync");return}
   store.mode="db";store.col=db.collection("data/users/"+id);
   var slow=setTimeout(function(){if(!state.ready){$("#loading").querySelector("p").textContent="Still trying to reach your saved data…"}},10000);
   try{
@@ -504,7 +541,6 @@ function openDrawer(id,focusPay){state.drawer={id:id,focusPay:!!focusPay};$("#ve
   var f=document.querySelector(focusPay?"#payInr":"#fName");if(f)f.focus()}
 function closeDrawer(){state.drawer=null;$("#veil").hidden=true}
 function refreshDrawer(){
-  // keep typed values; only the live preview and payments list change on data updates
   var j=currentJob();if(state.drawer.id&&!j){closeDrawer();return}
   updatePreview();if(state.drawer.id)buildPays();
 }
@@ -583,15 +619,25 @@ async function exportCsv(){
   var rows=[["Work","Client","Quantity","Rate INR","Total INR","Total USD","Total BDT","Status","Percent paid","Received INR","Received BDT","Due INR","Due BDT (today)","Start","End","Payments"]];
   state.jobs.forEach(function(j){var o=calc(j);rows.push([j.name,j.client,j.qty,j.rate,o.total.toFixed(2),o.usd.toFixed(2),o.bdt.toFixed(0),o.status,Math.round(o.pct*100),o.recInr.toFixed(2),o.recBdt.toFixed(0),o.due.toFixed(2),o.dueBdt.toFixed(0),j.start,j.end,(j.payments||[]).map(function(p){return p.date+": "+p.inr+" INR"}).join(" | ")])});
   var text=rows.map(function(r){return r.map(csvCell).join(",")}).join("\n");
-  try{var dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
-    if(!dl){toast("Saving files is not available in this view.");return}
-    await dl.save({filename:"earnings-ledger-"+todayStr()+".csv",data:text});toast("CSV saved.")}
-  catch(e){if(e&&e.code==="declined")return;toast("Could not save the file here.")}
+  try{
+    var dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
+    if(dl){await dl.save({filename:"earnings-ledger-"+todayStr()+".csv",data:text});toast("CSV saved.");return}
+    var blob=new Blob([text],{type:"text/csv;charset=utf-8"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="earnings-ledger-"+todayStr()+".csv";
+    document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},1000);toast("CSV downloaded.");
+  }catch(e){if(e&&e.code==="declined")return;toast("Could not save the file here.")}
 }
 
 /* ---------- wiring ---------- */
 $("#addBtn").addEventListener("click",function(){openDrawer(null)});
 $("#exportBtn").addEventListener("click",exportCsv);
+$("#syncBtn").addEventListener("click",function(){
+  var c=getCfg()||{};
+  var key=prompt("JSONBin Access Key (leave empty to turn cloud sync off):",c.key||"");
+  if(key===null)return;
+  if(!key.trim()){localStorage.removeItem(LS_CFG);sync.cfg=null;sync.ok=false;setStat("Local only. Click Cloud sync");toast("Cloud sync off.");return}
+  var cfg={key:key.trim()};localStorage.setItem(LS_CFG,JSON.stringify(cfg));startCloud(cfg);
+});
 $("#veil").addEventListener("click",function(e){if(e.target.id==="veil")closeDrawer()});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&state.drawer)closeDrawer()});
 document.querySelectorAll(".seg button").forEach(function(b){b.addEventListener("click",function(){state.cur=b.dataset.cur;render()})});
@@ -608,5 +654,5 @@ $("#to").addEventListener("change",function(e){state.to=e.target.value;renderTab
 render();boot();
 })();
 </script>
-
-</body></html>
+</body>
+</html>
