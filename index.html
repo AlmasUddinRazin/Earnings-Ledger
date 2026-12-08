@@ -255,6 +255,7 @@ tfoot td{font-weight:700;background:var(--surface-2);border-top:1px solid var(--
 (function(){
 "use strict";
 var BIN_ID="6b185a4a75de94618d4c8a7c";
+var DEFAULT_KEY="$2a$10$SNYfAWl6LN7bSWvKOWntweumd6/a.7V69z6K36B6c3Z///1PCbJuC";
 var CUR={INR:{sym:"₹",loc:"en-IN",d:2},USD:{sym:"$",loc:"en-US",d:2},BDT:{sym:"৳",loc:"en-IN",d:0}};
 var LS_KEY="earnings-ledger-v1";
 var LS_CFG="earnings-ledger-sync";
@@ -308,18 +309,34 @@ function inCur(o,c,kind){
 }
 
 /* ---------- cloud sync (JSONBin) ---------- */
-function getCfg(){try{return JSON.parse(localStorage.getItem(LS_CFG)||"null")}catch(e){return null}}
+function getCfg(){
+  try{var c=JSON.parse(localStorage.getItem(LS_CFG)||"null");if(c&&c.off)return null;if(c&&c.key)return c}catch(e){}
+  return DEFAULT_KEY?{key:DEFAULT_KEY}:null;
+}
 function setStat(t,cls){var s=document.getElementById("syncStat");if(!s)return;s.textContent=t;s.className="stamp"+(cls?" "+cls:"")}
-var sync={cfg:null,ok:false,timer:null,
+var sync={cfg:null,ok:false,timer:null,hdr:"X-Access-Key",
   url:function(p){return "https://api.jsonbin.io/v3/b/"+BIN_ID+p},
-  pull:function(){return fetch(this.url("/latest"),{headers:{"X-Access-Key":this.cfg.key,"X-Bin-Meta":"false"}})
-    .then(function(r){if(!r.ok)throw new Error(r.status);return r.json()})},
+  // Tries the key as an Access Key first; if rejected, tries it as a Master Key, and remembers which worked.
+  req:function(method,path,body,keep){
+    var s=this;
+    function go(h){
+      var headers={};headers[h]=s.cfg.key;
+      if(method==="GET")headers["X-Bin-Meta"]="false";else headers["Content-Type"]="application/json";
+      return fetch(s.url(path),{method:method,keepalive:!!keep,headers:headers,body:body});
+    }
+    return go(s.hdr).then(function(r){
+      if(r.status===401||r.status===403){
+        var alt=s.hdr==="X-Access-Key"?"X-Master-Key":"X-Access-Key";
+        return go(alt).then(function(r2){if(r2.ok)s.hdr=alt;return r2.ok?r2:r});
+      }
+      return r;
+    });
+  },
+  pull:function(){return this.req("GET","/latest").then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})},
   push:function(keep){if(!this.cfg||!this.ok)return Promise.resolve();setStat("Saving…");
-    return fetch(this.url(""),{method:"PUT",keepalive:!!keep,
-      headers:{"Content-Type":"application/json","X-Access-Key":this.cfg.key},
-      body:JSON.stringify({jobs:state.jobs,settings:state.settings})})
-      .then(function(r){if(!r.ok)throw new Error(r.status);setStat("Saved to cloud","ok")})
-      .catch(function(){setStat("Not saved. Check connection","bad")})},
+    return this.req("PUT","",JSON.stringify({jobs:state.jobs,settings:state.settings}),keep)
+      .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);setStat("Saved to cloud","ok")})
+      .catch(function(e){setStat("Not saved ("+(e&&e.message?e.message:"error")+")","bad")})},
   schedule:function(){if(!this.cfg||!this.ok)return;var s=this;clearTimeout(s.timer);setStat("Saving…");s.timer=setTimeout(function(){s.timer=null;s.push()},700)}
 };
 document.addEventListener("visibilitychange",function(){if(document.hidden&&sync.timer){clearTimeout(sync.timer);sync.timer=null;sync.push(true)}});
@@ -357,7 +374,7 @@ async function startCloud(cfg){
       if(d.settings&&Object.keys(d.settings).length)state.settings=Object.assign(state.settings,d.settings);
       sync.ok=true;store.persistLocal(true);render();setStat("Synced","ok");
     }
-  }catch(e){sync.ok=false;setStat("Offline: showing last saved copy, not syncing","bad")}
+  }catch(e){sync.ok=false;setStat("Offline ("+(e&&e.message?e.message:"error")+"): showing last saved copy, not syncing","bad")}
 }
 async function boot(){
   var cfg=getCfg();
@@ -633,9 +650,9 @@ $("#addBtn").addEventListener("click",function(){openDrawer(null)});
 $("#exportBtn").addEventListener("click",exportCsv);
 $("#syncBtn").addEventListener("click",function(){
   var c=getCfg()||{};
-  var key=prompt("JSONBin Access Key (leave empty to turn cloud sync off):",c.key||"");
+  var key=prompt("JSONBin key (leave empty to turn cloud sync off on this browser):",c.key&&c.key!==DEFAULT_KEY?c.key:"");
   if(key===null)return;
-  if(!key.trim()){localStorage.removeItem(LS_CFG);sync.cfg=null;sync.ok=false;setStat("Local only. Click Cloud sync");toast("Cloud sync off.");return}
+  if(!key.trim()){localStorage.setItem(LS_CFG,JSON.stringify({off:true}));sync.cfg=null;sync.ok=false;setStat("Local only. Click Cloud sync");toast("Cloud sync off.");return}
   var cfg={key:key.trim()};localStorage.setItem(LS_CFG,JSON.stringify(cfg));startCloud(cfg);
 });
 $("#veil").addEventListener("click",function(e){if(e.target.id==="veil")closeDrawer()});
